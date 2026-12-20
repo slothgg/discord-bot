@@ -1,2 +1,7 @@
+.env
+.git
+.github
+.idea
+dist
+logs
 node_modules
-npm-debug.log
