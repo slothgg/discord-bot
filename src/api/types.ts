@@ -40,3 +40,27 @@ export interface RecentStatsResponse {
     recent1000battles?: RecentStats | null;
   };
 }
+
+/** POST /alerts/subscriptions 요청 */
+export interface NewAlertSubscription {
+  guildId: string;
+  channelId: string;
+  accountId: string;
+  nickname: string;
+  createdBy: string;
+}
+
+/** GET /alerts/subscriptions */
+export interface AlertSubscription {
+  guildId: string;
+  channelId: string;
+  accountId: number;
+  nickname: string;
+  createdAt: string;
+}
+
+/** POST /alerts/subscriptions 응답 */
+export interface SubscribeResult {
+  created: boolean;
+  subscription: AlertSubscription;
+}

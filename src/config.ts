@@ -3,6 +3,8 @@ export interface BotConfig {
   clientId: string;
   guildId?: string;
   apiRoute: string;
+  /** 알림 등록 API용. 비어 있으면 /알림 커맨드는 실패 메시지를 보낸다 */
+  botApiKey?: string;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -19,5 +21,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BotConfig {
     clientId: required(env, 'CLIENT_ID'),
     guildId: env.GUILD_ID?.trim() || undefined,
     apiRoute: required(env, 'API_ROUTE'),
+    botApiKey: env.BOT_API_KEY?.trim() || undefined,
   };
 }
