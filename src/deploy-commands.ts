@@ -1,4 +1,5 @@
 import { REST, Routes } from 'discord.js';
+import { alertCommandDefinition } from './commands/alert.ts';
 import { commandDefinitions } from './commands/rating.ts';
 import { loadConfig } from './config.ts';
 
@@ -9,7 +10,7 @@ import { loadConfig } from './config.ts';
 async function deploy(): Promise<void> {
   const config = loadConfig();
   const rest = new REST().setToken(config.token);
-  const body = commandDefinitions();
+  const body = [...commandDefinitions(), alertCommandDefinition()];
 
   const route = config.guildId
     ? Routes.applicationGuildCommands(config.clientId, config.guildId)

@@ -9,8 +9,13 @@
 | `/레이팅 닉네임` | `/rating` | 전체 WN8·판 수·승률과 직전 조회 대비 변화량 | `GET /users/:name`, `GET /clans/:id`, `GET /stats` |
 | `/라천배 닉네임` | `/recent1000` | 최근 1000판 전적 | `GET /users/:name`, `GET /clans/:id`, `GET /stats/recent` |
 | `/24시간 닉네임` | `/recent24h` | 최근 24시간 전적 | 위와 같음 |
+| `/알림 등록 닉네임` | `/alert add` | 이 채널에 WN8 변화 알림 등록 | `GET /users/:name`, `POST /alerts/subscriptions` |
+| `/알림 해제 닉네임` | `/alert remove` | 이 채널에서 알림 해제 | `GET`·`DELETE /alerts/subscriptions` |
+| `/알림 목록` | `/alert list` | 이 채널에 등록된 유저 | `GET /alerts/subscriptions` |
 
 닉네임은 영문, 숫자, 밑줄 3~24자만 받습니다. 클랜이 없거나 클랜 조회가 실패해도 전적은 보여줍니다.
+
+`/알림`은 서버 채널에서만 보이고, 기본으로 채널 관리 권한이 있는 멤버만 쓸 수 있습니다(서버 설정의 연동 메뉴에서 바꿀 수 있음). 등록하면 그 유저의 WN8이 직전 계산값보다 3% 이상 바뀔 때 그 채널로 알립니다. WN8은 worker가 클랜 멤버만 매일 계산하므로 클랜이 없는 유저는 알림이 오지 않습니다. 닉네임은 전체가 똑같아야 등록되고(대소문자 무시), 채널마다 50명까지입니다. 응답은 명령을 쓴 사람에게만 보입니다. 알림을 실제로 보내는 부분은 다음 작업입니다.
 
 ## 환경 변수
 
@@ -22,6 +27,7 @@
 | `CLIENT_ID` | 예 | Discord 애플리케이션 ID |
 | `GUILD_ID` | 아니오 | 커맨드를 이 서버에만 등록합니다(즉시 반영). 비우면 전역 등록 |
 | `API_ROUTE` | 예 | `server/api` 주소 (예: `http://api:8000`) |
+| `BOT_API_KEY` | `/알림`에 필요 | server의 `BOT_API_KEY`와 같은 값. 비어 있으면 `/알림`은 실패 메시지를 보냅니다 |
 
 ## 실행
 
