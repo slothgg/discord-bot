@@ -96,6 +96,35 @@ export class ApiClient {
     });
   }
 
+  /** 계정을 등록한 채널들 */
+  subscriptionsOfAccount(accountId: number): Promise<AlertSubscription[]> {
+    return this.request(`/alerts/subscriptions?accountId=${accountId}`, {
+      bot: true,
+    });
+  }
+
+  /** (accountId, runDate) 알림을 이미 보낸 채널 ID들 */
+  async sentChannels(accountId: number, runDate: string): Promise<string[]> {
+    const result = await this.request<{ channelIds: string[] }>(
+      `/alerts/deliveries?accountId=${accountId}&runDate=${runDate}`,
+      { bot: true },
+    );
+    return result.channelIds;
+  }
+
+  /** 채널로 보낸 알림을 기록한다. 같은 기록을 다시 보내도 된다 */
+  async recordDelivery(
+    channelId: string,
+    accountId: number,
+    runDate: string,
+  ): Promise<void> {
+    await this.request('/alerts/deliveries', {
+      method: 'POST',
+      body: { channelId, accountId: String(accountId), runDate },
+      bot: true,
+    });
+  }
+
   private get<T>(path: string): Promise<T> {
     return this.request(path, {});
   }
