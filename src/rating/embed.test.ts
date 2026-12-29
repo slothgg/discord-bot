@@ -94,3 +94,13 @@ test('formatDiff', () => {
   assert.equal(formatDiff('0.00'), '0');
   assert.equal(formatDiff(undefined), '0');
 });
+
+test('WN8이 공백뿐이면 레이팅에 기본색을 표시한다', () => {
+  const embed = ratingEmbed(
+    user,
+    null,
+    { rating: { wn8: ' ', winRate: '53.1', battleCount: 12000 } },
+    now,
+  );
+  assert.equal(embed.color, 0x0099ff);
+});

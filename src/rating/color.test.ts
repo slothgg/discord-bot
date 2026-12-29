@@ -20,3 +20,15 @@ test('값이 없거나 숫자가 아니면 기본색', () => {
   assert.equal(wn8Color(''), NEUTRAL_COLOR);
   assert.equal(wn8Color('abc'), NEUTRAL_COLOR);
 });
+
+test('공백만 있는 WN8은 기본색', () => {
+  assert.equal(wn8Color(' '), NEUTRAL_COLOR);
+  assert.equal(wn8Color('\t\n'), NEUTRAL_COLOR);
+  assert.equal(wn8Color('\u00a0'), NEUTRAL_COLOR);
+  assert.equal(wn8Color('\r\n \t'), NEUTRAL_COLOR);
+});
+
+test('공백으로 둘러싼 숫자는 기존 색상 유지', () => {
+  assert.equal(wn8Color(' 0 '), 0x930d0e);
+  assert.equal(wn8Color('\t2900\n'), 0x401370);
+});
