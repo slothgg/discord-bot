@@ -73,11 +73,11 @@ test('ratingChangedEmbed: 저장된 닉네임과 변화량', () => {
   assert.match(down.description!, /-5\.56% 내려갔습니다/);
 });
 
-function discordError(code: number) {
+function discordError(code: number, status = 403) {
   return new DiscordAPIError(
     { code, message: 'x' },
     code,
-    403,
+    status,
     'POST',
     '/channels/1/messages',
     { body: undefined, files: undefined },
@@ -97,10 +97,16 @@ test('classifyDiscordError', () => {
     classifyDiscordError(discordError(RESTJSONErrorCodes.MissingPermissions)),
     'forbidden',
   );
+  // 그 밖의 4xx는 다시 보내도 같으므로 건너뛴다
   assert.equal(
-    classifyDiscordError(discordError(RESTJSONErrorCodes.UnknownMessage)),
-    null,
+    classifyDiscordError(
+      discordError(RESTJSONErrorCodes.InvalidFormBodyOrContentType, 400),
+    ),
+    'rejected',
   );
+  // 429와 5xx는 다시 해 본다
+  assert.equal(classifyDiscordError(discordError(0, 429)), null);
+  assert.equal(classifyDiscordError(discordError(0, 500)), null);
   assert.equal(classifyDiscordError(new Error('ECONNRESET')), null);
 });
 
@@ -109,6 +115,7 @@ function fakeServer(subscriptions: { channelId: string; nickname: string }[]) {
   const delivered = new Set<string>();
   const removed: string[] = [];
   let failNext = 0;
+  let failPosts = 0;
   const api = new ApiClient({
     baseUrl: 'http://api.test',
     botApiKey: 'k',
@@ -148,6 +155,10 @@ function fakeServer(subscriptions: { channelId: string; nickname: string }[]) {
         });
       }
       if (url.pathname === '/alerts/deliveries' && method === 'POST') {
+        if (failPosts > 0) {
+          failPosts--;
+          return new Response('', { status: 503 });
+        }
         const b = JSON.parse(String(init?.body));
         delivered.add(`${b.channelId}|${b.accountId}|${b.runDate}`);
         return json(undefined, 204);
@@ -161,6 +172,9 @@ function fakeServer(subscriptions: { channelId: string; nickname: string }[]) {
     removed,
     failNext: (n: number) => {
       failNext = n;
+    },
+    failPosts: (n: number) => {
+      failPosts = n;
     },
   };
 }
@@ -237,6 +251,46 @@ test('processRatingChanged: 없어진 채널은 등록을 지우고, 권한 없�
   assert.deepEqual([result.sent, result.removed, result.forbidden], [1, 1, 1]);
   assert.deepEqual(server.removed, ['10']);
   assert.deepEqual([...server.delivered], ['30|2012345678|2026-12-22']);
+});
+
+test('processRatingChanged: Discord가 거절한 채널은 건너뛰고 나머지는 보낸다', async () => {
+  const server = fakeServer([
+    { channelId: '10', nickname: 'A' },
+    { channelId: '20', nickname: 'B' },
+  ]);
+  const { sender } = fakeSender({ '10': 'rejected' });
+
+  const result = await processRatingChanged(change, server.api, sender, quiet);
+  assert.deepEqual([result.sent, result.rejected], [1, 1]);
+  assert.deepEqual([...server.delivered], ['20|2012345678|2026-12-22']);
+});
+
+test('processRatingChanged: 보낸 뒤 기록이 실패해도 던지지 않아 같은 알림을 다시 보내지 않는다', async () => {
+  const server = fakeServer([{ channelId: '10', nickname: 'A' }]);
+  const fake = fakeSender();
+
+  // 한 번 실패는 다시 해서 기록한다
+  server.failPosts(1);
+  const once = await processRatingChanged(
+    change,
+    server.api,
+    fake.sender,
+    quiet,
+  );
+  assert.deepEqual([once.sent, once.unrecorded], [1, 0]);
+  assert.deepEqual([...server.delivered], ['10|2012345678|2026-12-22']);
+
+  // 계속 실패하면 기록 실패로 세고 넘어간다
+  const other = { ...change, runDate: '2026-12-23' };
+  server.failPosts(2);
+  const failed = await processRatingChanged(
+    other,
+    server.api,
+    fake.sender,
+    quiet,
+  );
+  assert.deepEqual([failed.sent, failed.unrecorded], [1, 1]);
+  assert.equal(fake.sent.length, 2);
 });
 
 test('processRatingChanged: 3% 미만이면 server를 부르지 않는다', async () => {

@@ -21,6 +21,10 @@ export interface ProcessResult {
   removed: number;
   /** 권한이 없어 이번에 못 보냄 */
   forbidden: number;
+  /** Discord가 요청을 거절해(4xx) 이번에 못 보냄 */
+  rejected: number;
+  /** 보냈지만 server에 기록하지 못함 */
+  unrecorded: number;
 }
 
 /**
@@ -40,6 +44,8 @@ export async function processRatingChanged(
     skipped: 0,
     removed: 0,
     forbidden: 0,
+    rejected: 0,
+    unrecorded: 0,
   };
   if (!shouldAlert(change)) {
     result.belowThreshold = true;
@@ -63,18 +69,22 @@ export async function processRatingChanged(
       ratingChangedEmbed(subscription.nickname, change),
     );
     if (outcome === 'sent') {
-      await api.recordDelivery(
-        subscription.channelId,
-        change.accountId,
-        change.runDate,
-      );
       result.sent++;
+      // 이미 보냈으므로 기록 실패로 던지면 다시 처리할 때 같은 알림이 또 간다. 한 번 더 해 보고 안 되면 넘어간다
+      if (!(await recordOnce(api, subscription.channelId, change, logger))) {
+        result.unrecorded++;
+      }
     } else if (outcome === 'gone') {
       logger.info(
         `채널 ${subscription.channelId}이(가) 없어 ${subscription.nickname} 알림 등록을 지웁니다`,
       );
       await api.unsubscribe(subscription.channelId, change.accountId);
       result.removed++;
+    } else if (outcome === 'rejected') {
+      logger.error(
+        `Discord가 채널 ${subscription.channelId}로 보낸 ${subscription.nickname} 알림을 거절해 건너뜁니다`,
+      );
+      result.rejected++;
     } else {
       logger.error(
         `채널 ${subscription.channelId}에 보낼 권한이 없어 ${subscription.nickname} 알림을 건너뜁니다`,
@@ -83,4 +93,25 @@ export async function processRatingChanged(
     }
   }
   return result;
+}
+
+async function recordOnce(
+  api: ApiClient,
+  channelId: string,
+  change: RatingChanged,
+  logger: ProcessLogger,
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await api.recordDelivery(channelId, change.accountId, change.runDate);
+      return true;
+    } catch (err) {
+      if (attempt === 2) {
+        logger.error(
+          `채널 ${channelId}에 보낸 ${change.accountId} ${change.runDate} 알림을 기록하지 못했습니다: ${String(err)}`,
+        );
+      }
+    }
+  }
+  return false;
 }

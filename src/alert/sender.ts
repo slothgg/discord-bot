@@ -9,9 +9,10 @@ import {
  * sent: 보냄
  * gone: 채널이 없어짐. 등록을 지운다
  * forbidden: 봇이 채널을 볼 수 없거나 권한이 없음. 이번 알림만 건너뛴다
- * 그 밖의 실패(네트워크, Discord 5xx 등)는 던져서 메시지를 다시 처리하게 한다
+ * rejected: 그 밖의 4xx(잘못된 요청 등). 다시 보내도 같으므로 이번 알림만 건너뛴다
+ * 그 밖의 실패(네트워크, Discord 5xx, 429 등)는 던져서 메시지를 다시 처리하게 한다
  */
-export type SendResult = 'sent' | 'gone' | 'forbidden';
+export type SendResult = 'sent' | 'gone' | 'forbidden' | 'rejected';
 
 export interface AlertSender {
   send(channelId: string, embed: APIEmbed): Promise<SendResult>;
@@ -31,6 +32,10 @@ export function classifyDiscordError(err: unknown): SendResult | null {
   }
   if (GONE.has(err.code)) return 'gone';
   if (FORBIDDEN.has(err.code)) return 'forbidden';
+  // 4xx는 다시 보내도 실패한다. 무한 재처리로 파티션이 막히지 않게 건너뛴다(429는 다시 해 볼 만하다)
+  if (err.status >= 400 && err.status < 500 && err.status !== 429) {
+    return 'rejected';
+  }
   return null;
 }
 
