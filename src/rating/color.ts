@@ -16,7 +16,11 @@ const VERY_BAD = 0x930d0e;
 export const NEUTRAL_COLOR = 0x0099ff;
 
 export function wn8Color(wn8: number | string | null | undefined): number {
-  if (wn8 === null || wn8 === undefined || wn8 === '') {
+  if (
+    wn8 === null ||
+    wn8 === undefined ||
+    (typeof wn8 === 'string' && wn8.trim() === '')
+  ) {
     return NEUTRAL_COLOR;
   }
   const value = Number(wn8);
