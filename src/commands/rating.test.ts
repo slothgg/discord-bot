@@ -189,3 +189,16 @@ test('커맨드 정의: 한국어 이름과 닉네임 길이 제한', () => {
   assert.equal(option.min_length, 3);
   assert.equal(option.max_length, 24);
 });
+
+test('전적 조회가 404면 없는 닉네임이 아니라 조회 실패로 답한다', async () => {
+  const { api } = fakeApi((url) => {
+    if (url.pathname === '/users/Player_01') return { status: 200, body: user };
+    return { status: 404, body: { status: 404 } };
+  });
+  const { interaction, events } = fakeInteraction('rating', 'Player_01');
+  await handleRatingCommand(interaction, api, logger);
+  assert.deepEqual(events.at(-1), {
+    type: 'edit',
+    content: MESSAGE.LOOKUP_FAILED,
+  });
+});

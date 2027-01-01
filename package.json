@@ -9,9 +9,9 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
-    "start": "node dist/main.js",
+    "start": "node --env-file-if-exists=.env dist/main.js",
     "start:dev": "node --env-file-if-exists=.env --watch src/main.ts",
-    "deploy-commands": "node dist/deploy-commands.js",
+    "deploy-commands": "node --env-file-if-exists=.env dist/deploy-commands.js",
     "deploy-commands:dev": "node --env-file-if-exists=.env src/deploy-commands.ts",
     "format": "prettier --write \"src/**/*.ts\""
   },

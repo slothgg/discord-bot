@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   Consumer,
   MessagesStreamFallbackModes,
@@ -22,17 +23,10 @@ export interface AlertConsumerOptions {
   logger: ProcessLogger;
 }
 
+/** ms만큼 기다린다. 종료 신호가 오면(이미 왔어도) 바로 끝난다. 타이머와 리스너는 남지 않는다 */
 const sleep = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
+  delay(ms, undefined, { signal }).catch((err: unknown) => {
+    if (!signal.aborted) throw err;
   });
 
 /**
