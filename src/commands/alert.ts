@@ -22,18 +22,25 @@ export const REQUIRED_CHANNEL_PERMISSIONS = [
   PermissionFlagsBits.EmbedLinks,
 ];
 
+/** 스레드에서는 메시지 보내기 대신 스레드에서 메시지 보내기 권한이 필요하다 */
+export const REQUIRED_THREAD_PERMISSIONS = [
+  PermissionFlagsBits.ViewChannel,
+  PermissionFlagsBits.SendMessagesInThreads,
+  PermissionFlagsBits.EmbedLinks,
+];
+
 export const ALERT_MESSAGE = {
   GUILD_ONLY: '서버 채널에서만 쓸 수 있습니다.',
   INVALID_NICKNAME: '닉네임은 영문, 숫자, 밑줄로 된 3~24자여야 합니다.',
   NICKNAME_NOT_FOUND: '없는 닉네임입니다. 닉네임 전체를 정확히 입력해 주세요.',
   MISSING_PERMISSION:
-    '봇이 이 채널에 메시지를 보낼 수 없습니다. 봇에게 채널 보기, 메시지 보내기, 링크 첨부 권한을 주세요.',
+    '봇이 이 채널에 메시지를 보낼 수 없습니다. 봇에게 채널 보기, 메시지 보내기(스레드라면 스레드에서 메시지 보내기), 링크 첨부 권한을 주세요.',
   CHANNEL_FULL: '이 채널에는 더 등록할 수 없습니다(채널당 50명).',
   NOT_SUBSCRIBED: '이 채널에 등록되지 않은 닉네임입니다.',
   EMPTY: '이 채널에 등록된 유저가 없습니다.',
   FAILED: '처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-  CLAN_ONLY_NOTE:
-    'WN8은 클랜 멤버만 매일 계산하므로, 클랜에 속하지 않은 유저는 알림이 오지 않습니다.',
+  DAILY_NOTE:
+    'WN8은 매일 아침 한 번 계산하므로, 다음 계산부터 바뀐 만큼 알립니다.',
 } as const;
 
 export function alertCommandDefinition(): RESTPostAPIChatInputApplicationCommandsJSONBody {
@@ -91,6 +98,7 @@ export interface AlertInteraction {
   channelId: string | null;
   user: { id: string };
   appPermissions: { has(permissions: bigint[]): boolean } | null;
+  channel: { isThread(): boolean } | null;
   options: {
     getSubcommand(): string;
     getString(name: string, required: true): string;
@@ -141,7 +149,11 @@ export async function handleAlertCommand(
   // 등록할 채널에 봇이 알림을 보낼 수 있는지 먼저 본다
   if (
     subcommand === 'add' &&
-    !interaction.appPermissions?.has(REQUIRED_CHANNEL_PERMISSIONS)
+    !interaction.appPermissions?.has(
+      interaction.channel?.isThread()
+        ? REQUIRED_THREAD_PERMISSIONS
+        : REQUIRED_CHANNEL_PERMISSIONS,
+    )
   ) {
     await interaction.reply({
       content: ALERT_MESSAGE.MISSING_PERMISSION,
@@ -208,7 +220,7 @@ async function add(
   const head = result.created
     ? `**${user.username}**의 WN8이 직전보다 3% 이상 바뀌면 이 채널로 알립니다.`
     : `**${user.username}**은(는) 이미 이 채널에 등록되어 있습니다.`;
-  return `${head}\n${ALERT_MESSAGE.CLAN_ONLY_NOTE}`;
+  return `${head}\n${ALERT_MESSAGE.DAILY_NOTE}`;
 }
 
 async function remove(

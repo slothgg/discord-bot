@@ -137,8 +137,21 @@ export async function handleRatingCommand(
   // /stats는 Wargaming API를 거쳐 3초를 넘기기 쉬우므로 먼저 응답을 미룬다
   await interaction.deferReply();
 
+  let user: Awaited<ReturnType<ApiClient['getUser']>>;
   try {
-    const user = await api.getUser(nickname);
+    user = await api.getUser(nickname);
+  } catch (err) {
+    // 404는 닉네임 조회에서 난 것만 "없는 닉네임"이다. 전적 조회의 404는 조회 실패로 본다
+    if (err instanceof ApiError && err.notFound) {
+      await interaction.editReply({ content: MESSAGE.NICKNAME_NOT_FOUND });
+      return;
+    }
+    logger.error(`/${spec.name} ${nickname} 실패: ${String(err)}`);
+    await interaction.editReply({ content: MESSAGE.LOOKUP_FAILED });
+    return;
+  }
+
+  try {
     const clan = await findClan(api, user, logger);
 
     let embed: APIEmbed;
@@ -155,10 +168,6 @@ export async function handleRatingCommand(
 
     await interaction.editReply({ embeds: [embed] });
   } catch (err) {
-    if (err instanceof ApiError && err.notFound) {
-      await interaction.editReply({ content: MESSAGE.NICKNAME_NOT_FOUND });
-      return;
-    }
     logger.error(`/${spec.name} ${nickname} 실패: ${String(err)}`);
     await interaction.editReply({ content: MESSAGE.LOOKUP_FAILED });
   }

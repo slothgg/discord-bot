@@ -47,7 +47,11 @@ function fakeApi(route: Route, botApiKey: string | null = 'bot-key') {
 function fakeInteraction(
   subcommand: string,
   nickname = '',
-  options: { canSend?: boolean; guildId?: string | null } = {},
+  options: {
+    canSend?: boolean;
+    guildId?: string | null;
+    thread?: boolean;
+  } = {},
 ) {
   const events: { type: string; content?: string; flags?: number }[] = [];
   const interaction: AlertInteraction = {
@@ -57,10 +61,17 @@ function fakeInteraction(
     user: { id: '333' },
     appPermissions: {
       has: (permissions) => {
-        assert.ok(permissions.includes(PermissionFlagsBits.SendMessages));
+        assert.ok(
+          permissions.includes(
+            options.thread
+              ? PermissionFlagsBits.SendMessagesInThreads
+              : PermissionFlagsBits.SendMessages,
+          ),
+        );
         return options.canSend ?? true;
       },
     },
+    channel: { isThread: () => options.thread ?? false },
     options: {
       getSubcommand: () => subcommand,
       getString: () => nickname,
@@ -115,7 +126,7 @@ test('등록: 유저를 찾아 봇 키로 등록하고 본인에게만 알린다
   assert.equal(events[0].type, 'defer');
   assert.equal(events[0].flags, MessageFlags.Ephemeral);
   assert.match(events[1].content!, /\*\*Sloth\*\*의 WN8이 직전보다 3%/);
-  assert.ok(events[1].content!.includes(ALERT_MESSAGE.CLAN_ONLY_NOTE));
+  assert.ok(events[1].content!.includes(ALERT_MESSAGE.DAILY_NOTE));
 });
 
 test('등록: 이미 있으면 그렇게 알린다', async () => {
@@ -252,4 +263,28 @@ test('커맨드 정의: 채널 관리 권한, 서버에서만, 서브커맨드 3
     def.options?.map((o) => o.name),
     ['add', 'remove', 'list'],
   );
+});
+
+test('등록: 스레드에서는 스레드에서 메시지 보내기 권한을 본다', async () => {
+  const { api } = fakeApi((call) =>
+    call.method === 'GET'
+      ? { status: 200, body: user }
+      : { status: 201, body: { created: true, subscription: {} } },
+  );
+  const { interaction, events } = fakeInteraction('add', 'Sloth', {
+    thread: true,
+  });
+  await handleAlertCommand(interaction, api, logger);
+  assert.match(events[1].content!, /\*\*Sloth\*\*의 WN8이/);
+});
+
+test('등록: 스레드 권한이 없으면 등록하지 않는다', async () => {
+  const { api, calls } = fakeApi(() => ({ status: 200, body: user }));
+  const { interaction, events } = fakeInteraction('add', 'Sloth', {
+    thread: true,
+    canSend: false,
+  });
+  await handleAlertCommand(interaction, api, logger);
+  assert.equal(calls.length, 0);
+  assert.equal(events[0].content, ALERT_MESSAGE.MISSING_PERMISSION);
 });
