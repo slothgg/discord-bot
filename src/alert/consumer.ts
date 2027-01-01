@@ -60,9 +60,14 @@ export async function handleValue(
   while (!signal.aborted) {
     try {
       const result = await processRatingChanged(change, api, sender, logger);
-      if (result.sent || result.removed || result.forbidden) {
+      if (
+        result.sent ||
+        result.removed ||
+        result.forbidden ||
+        result.rejected
+      ) {
         logger.info(
-          `${change.accountId} ${change.runDate}: 보냄 ${result.sent}, 이미 보냄 ${result.skipped}, 등록 지움 ${result.removed}, 권한 없음 ${result.forbidden}`,
+          `${change.accountId} ${change.runDate}: 보냄 ${result.sent}, 이미 보냄 ${result.skipped}, 등록 지움 ${result.removed}, 권한 없음 ${result.forbidden}, 거절 ${result.rejected}, 기록 실패 ${result.unrecorded}`,
         );
       }
       return true;

@@ -9,9 +9,10 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      # 같은 네트워크의 컨테이너 이름으로 부른다. .env보다 이 값이 먼저다
-      API_ROUTE: ${API_ROUTE:-http://genimre-api:8000}
-      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      # 같은 네트워크의 컨테이너 이름으로 부른다. env_file보다 이 값이 먼저다.
+      # ${API_ROUTE:-…}로 쓰면 compose가 .env의 로컬 값(localhost)으로 바꿔 넣으므로 고정값으로 둔다
+      API_ROUTE: http://genimre-api:8000
+      KAFKA_BROKERS: kafka:9092
     networks: [slothgg]
 
 networks:
